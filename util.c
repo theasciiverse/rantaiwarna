@@ -26,7 +26,9 @@
 #include <stdio.h>
 #include <errno.h>
 #include <curses.h>
+#ifndef _WIN32
 #include <term.h>
+#endif
 #include <stdarg.h>
 
 #include "util.h"

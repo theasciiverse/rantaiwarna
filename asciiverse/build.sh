@@ -18,8 +18,16 @@ CC="${CC:-cc}"
 CFLAGS="${CFLAGS:--O2}"
 LDFLAGS="${LDFLAGS:-}"
 LIBS="${LIBS:--lncursesw}"
+if [ -n "${MSYSTEM:-}" ]; then
+  # Windows (MSYS2): PDCurses built here, linked statically
+  sh asciiverse/win-pdcurses.sh
+  pdc=$(cygpath -m "$PWD/build/pdcurses")
+  CFLAGS="$CFLAGS -DPDC_WIDE -DPDC_FORCE_UTF8 -I$pdc"
+  LDFLAGS="$LDFLAGS -static"
+  LIBS="$pdc/pdcurses.a"
+fi
 mkdir -p out
-rm -f out/rantaiwarna
+rm -f out/rantaiwarna out/rantaiwarna.exe
 # shellcheck disable=SC2086
 nice -n 10 $CC -std=c99 -D_XOPEN_SOURCE=600 $CFLAGS -o out/rantaiwarna \
   rantaiwarna.c board.c highscore.c util.c $LDFLAGS $LIBS -lm

@@ -35,7 +35,9 @@
 #include <fcntl.h>
 #include <locale.h>
 #include <curses.h>
+#ifndef _WIN32
 #include <term.h>
+#endif
 
 #include "rantaiwarna.h"
 #include "compat.h"
@@ -240,6 +242,7 @@ static const char *help_strs[] = {
 	NULL
 };
 
+#ifndef _WIN32
 static void
 on_signal(int signo)
 {
@@ -257,6 +260,7 @@ on_signal(int signo)
 
 	errno = old_errno;
 }
+#endif /* !_WIN32 */
 
 static int
 rantaiwarna_doupdate(struct rantaiwarna_ctx *ctx)
@@ -975,13 +979,16 @@ handle_resize(struct rantaiwarna_ctx *ctx)
 static int
 main_loop(struct rantaiwarna_ctx *ctx)
 {
+#ifndef _WIN32
 	sigset_t	sigset;
 	sigset_t	old_sigset;
 	ssize_t		n;
 	int		saved_errno;
+#endif
 	int		c;
 
 	while (TRUE) {
+#ifndef _WIN32
 		/*
 		 * deal with pending signals previously received in the signal
 		 * handler, try to read a sigset from the pipe, avoid partial
@@ -1014,9 +1021,21 @@ main_loop(struct rantaiwarna_ctx *ctx)
 			}
 #endif /* SIGWINCH */
 		}
+#endif /* !_WIN32 */
 
 		/* handle keyboard and mouse input */
 		c = wgetch(ctx->input_win);
+#ifdef _WIN32
+		/*
+		 * Asciiverse: no signals on Windows; curses reports a resized
+		 * console as a key
+		 */
+		if (c == KEY_RESIZE) {
+			resize_term(0, 0);
+			handle_resize(ctx);
+			continue;
+		}
+#endif
 		/* only allow to quit if the terminal is too small */
 		if (ctx->too_small) {
 			if (c == 'q') {
@@ -1076,8 +1095,10 @@ main(int argc, char *argv[])
 	long	colors = DEFAULT_COLORS;
 	long	height = DEFAULT_HEIGHT;
 	long	width = DEFAULT_WIDTH;
+#ifndef _WIN32
 	int	flags;
 	struct sigaction sigact;
+#endif
 
 	setlocale(LC_ALL, "");
 
@@ -1153,6 +1174,7 @@ main(int argc, char *argv[])
 	highscore_load(&ctx->highscore, ctx->board->height, ctx->board->width,
 	    ctx->board->colors);
 
+#ifndef _WIN32
 	/* create pipe for delivering signals to a listener in the main loop */
 	if (pipe(signal_pipe_fd) == -1) {
 		goto out;
@@ -1183,6 +1205,7 @@ main(int argc, char *argv[])
 		goto out;
 	}
 #endif /* SIGWINCH */
+#endif /* !_WIN32 */
 
 	/* initialize curses */
 	initscr();

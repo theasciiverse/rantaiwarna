@@ -59,6 +59,17 @@ sources into the build flags and pick the curses library by system. No distribut
   (or q); started in one, it exited at once with status 1. It now waits
   the same way from the start.
 
+- **Windows** (x64 and ARM64, from 2+20160913-av.2), each change under
+  `_WIN32`, so the Unix build is as before. `rantaiwarna.c`: no signal
+  pipe or handlers (Windows has neither the signals nor `sigaction()`);
+  a resized console comes from curses as `KEY_RESIZE`, which resizes the
+  screen and redraws, as `SIGWINCH` does on Unix; no `<term.h>` (also in
+  `util.c`). `highscore.c`: the table is in `%APPDATA%\rantaiwarna`;
+  `mkdir()` without a mode, `fsync()` as `_commit()`, `rename()` through
+  `MoveFileExA()` so the new table replaces the old one (Windows'
+  `rename()` refuses), `localtime_r()` through `localtime_s()`, and a
+  small `strptime()` for the one date format the table uses.
+
 ## Packaging (new files)
 
 - `asciiverse/build.sh`: the four sources in one compiler run with
@@ -70,9 +81,10 @@ sources into the build flags and pick the curses library by system. No distribut
   (which holds the licence), NEWS and this file.
 - `.github/workflows/release.yml`: static Linux in Alpine (x86_64,
   aarch64) and macOS (x86_64, arm64, with `_DARWIN_C_SOURCE` so
-  `SIGWINCH` is not hidden by `_XOPEN_SOURCE`), plus SHA256SUMS, on a
-  tag. No Windows build: the game is built on POSIX signals, a self-pipe
-  and `getpwuid()`.
+  `SIGWINCH` is not hidden by `_XOPEN_SOURCE`; both on the Intel runner,
+  `-arch`) and Windows (x64 and ARM64, MSYS2 with clang, against PDCurses
+  3.9 from `asciiverse/win-pdcurses.sh`, linked statically, the game as
+  `rantaiwarna.exe` in a .zip), plus SHA256SUMS, on a tag.
 - `asciiverse/record-preview.py`: records `asciiverse/rantaiwarna.cast`; a
   driver reads the board from the screen and removes groups with a
   one-group lookahead, to the end of a game, then the high score table

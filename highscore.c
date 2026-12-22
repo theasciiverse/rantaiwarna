@@ -22,13 +22,44 @@
  */
 
 #include <stdlib.h>
+#ifndef _WIN32
 #include <pwd.h>
+#endif
 #include <unistd.h>
 #include <stdio.h>
 #include <string.h>
 #include <inttypes.h>
 #include <sys/stat.h>
 #include <curses.h>	/* for ERR, OK */
+#ifdef _WIN32
+/*
+ * Asciiverse, Windows: no password database or POSIX mkdir modes, fsync()
+ * is _commit(), and rename() will not replace an existing file
+ */
+#include <direct.h>
+#include <io.h>
+#include <windows.h>
+#define	mkdir(dir, mode)	_mkdir(dir)
+#define	fsync(fd)		_commit(fd)
+#define	rename(from, to)	(MoveFileExA((from), (to), \
+				    MOVEFILE_REPLACE_EXISTING) ? 0 : -1)
+#define	localtime_r(t, tm)	(localtime_s((tm), (t)) == 0 ? (tm) : NULL)
+/* the one format read here, "%Y-%m-%d" */
+static char *
+strptime(const char *s, const char *format, struct tm *tm)
+{
+	int	y, m, d, n = 0;
+
+	(void)format;
+	if ((sscanf(s, "%4d-%2d-%2d%n", &y, &m, &d, &n) != 3) || (n == 0)) {
+		return (NULL);
+	}
+	tm->tm_year = y - 1900;
+	tm->tm_mon = m - 1;
+	tm->tm_mday = d;
+	return ((char *)s + n);
+}
+#endif
 
 #include "highscore.h"
 #include "compat.h"
@@ -72,11 +103,26 @@ highscore_dirs(char **dirp, char **legacyp)
 {
 	char		*home_dir;
 	char		*xdg_dir;
+#ifndef _WIN32
 	struct passwd	*pw;
+#endif
 	char		*dir;
 	char		*p;
 
+#ifdef _WIN32
+	/* Asciiverse: the high scores live in %APPDATA%\rantaiwarna */
+	home_dir = getenv("APPDATA");
+	if ((home_dir == NULL) || (home_dir[0] == '\0')) {
+		return (ERR);
+	}
+	dir = path_join(home_dir, HIGHSCORE_DIRNAME);
+	mkdir(dir, 0755);
+	*dirp = dir;
+	*legacyp = path_join(dir, LEGACY_FILENAME);
+	return (OK);
+#endif
 	home_dir = getenv("HOME");
+#ifndef _WIN32
 	if ((home_dir == NULL) || (home_dir[0] == '\0')) {
 		pw = getpwuid(getuid());
 		if (pw == NULL) {
@@ -84,6 +130,7 @@ highscore_dirs(char **dirp, char **legacyp)
 		}
 		home_dir = pw->pw_dir;
 	}
+#endif
 
 	/* an empty or relative XDG_DATA_HOME counts as unset (XDG spec) */
 	xdg_dir = getenv("XDG_DATA_HOME");
